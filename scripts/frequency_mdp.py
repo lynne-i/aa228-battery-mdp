@@ -295,13 +295,18 @@ def main():
     ap.add_argument("--out", default="results")
     ap.add_argument("--nominal", type=float, default=50.0)
     ap.add_argument("--test_frac", type=float, default=0.25, help="last fraction of time used as test")
+    ap.add_argument("--test_start", default=None,
+                    help="first test date, e.g. 2026-07-25 (overrides --test_frac)")
     ap.add_argument("--gamma", type=float, default=0.9999,
                     help="per-minute discount; 0.9999 ~ 1-week effective horizon")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
 
     df, files = load_processed(args.data, args.nominal)
-    split = int(len(df) * (1 - args.test_frac))
+    if args.test_start:
+        split = int(np.searchsorted(df.index, pd.Timestamp(args.test_start, tz=df.index.tz)))
+    else:
+        split = int(len(df) * (1 - args.test_frac))
     train, test = df.iloc[:split], df.iloc[split:]
     dev_tr, dev_te = train["dev"].to_numpy(), test["dev"].to_numpy()
     print(f"Loaded {len(files)} file(s): {len(df):,} minutes "
