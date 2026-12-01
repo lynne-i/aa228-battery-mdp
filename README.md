@@ -72,7 +72,8 @@ Outputs in `results/`:
   power after. T(f' | f) is the Dirichlet posterior mean (alpha = 1) estimated from training data.
 - **Reward:** -(100 × shortfall MWh + 1 × throughput MWh + 0.5 × management charging MWh).
 - **Solution:** value iteration; evaluated by simulating a continuous-SoC battery on the real held-out trace.
-- **Baselines:** no management, proportional controller to 50% SoC, myopic (gamma = 0).
+- **Baselines:** no management, proportional controller to 50% SoC, band rule (idle inside 30–70% SoC,
+  0.1 MW back toward the band outside it), myopic (gamma = 0).
 
 ## Status
 

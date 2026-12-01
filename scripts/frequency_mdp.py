@@ -140,9 +140,9 @@ def step_battery(e, dev, u):
     return e2, shortfall, throughput, charged
 
 
-def reward(shortfall, throughput, charged):
-    return -(REWARD["lam_short"] * shortfall + REWARD["lam_deg"] * throughput
-             + REWARD["lam_energy"] * charged)
+def reward(shortfall, throughput, charged, lam=REWARD):
+    return -(lam["lam_short"] * shortfall + lam["lam_deg"] * throughput
+             + lam["lam_energy"] * charged)
 
 
 # --------------------------------------------------------------------------------------
@@ -152,7 +152,7 @@ def soc_grid():
     return np.linspace(BATTERY["E_min_frac"], BATTERY["E_max_frac"], N_SOC) * BATTERY["E_cap"]
 
 
-def build_model(rep):
+def build_model(rep, lam=REWARD):
     """For every (e, a, f'): next-SoC interpolation indices/weights and immediate reward."""
     grid = soc_grid()
     E, A, F = N_SOC, len(ACTIONS_MW), len(rep)
@@ -160,7 +160,7 @@ def build_model(rep):
     u = ACTIONS_MW[None, :, None] * np.ones((E, 1, F))
     dev = rep[None, None, :] * np.ones((E, A, 1))
     e_next, short, thr, chg = step_battery(e, dev, u)
-    R = reward(short, thr, chg)                                         # (E, A, F')
+    R = reward(short, thr, chg, lam)                                    # (E, A, F')
     pos = (e_next - grid[0]) / (grid[1] - grid[0])
     lo = np.clip(np.floor(pos).astype(int), 0, E - 2)
     w_hi = np.clip(pos - lo, 0.0, 1.0)
@@ -203,6 +203,14 @@ def make_proportional_policy(target_frac=0.5, gain=1.0):
     return act
 
 
+def make_band_policy(lo_frac=0.3, hi_frac=0.7, power=0.1):
+    """Do nothing while SoC is inside [lo, hi]; outside, charge/discharge at `power` MW back toward the band."""
+    def act(e, f_bin):
+        soc = e / BATTERY["E_cap"]
+        return power if soc < lo_frac else -power if soc > hi_frac else 0.0
+    return act
+
+
 def simulate(dev, act, e0_frac=0.5):
     """Continuous-SoC simulation over a real deviation trace. Missing minutes -> no response."""
     b = bin_of(dev)
@@ -221,13 +229,13 @@ def simulate(dev, act, e0_frac=0.5):
     return dict(soc=soc, short=short, thr=thr, chg=chg, u=act_log)
 
 
-def metrics(sim, dev):
+def metrics(sim, dev, lam=REWARD):
     req = np.abs(droop_power(np.nan_to_num(dev))) > 0
     full = (sim["short"] < 1e-9) | ~req
     E = BATTERY["E_cap"]
     lo = BATTERY["E_min_frac"] * E; hi = BATTERY["E_max_frac"] * E
     near = (sim["soc"] < lo + NEAR_LIMIT_FRAC * E) | (sim["soc"] > hi - NEAR_LIMIT_FRAC * E)
-    r = reward(sim["short"], sim["thr"], sim["chg"])
+    r = reward(sim["short"], sim["thr"], sim["chg"], lam)
     return {
         "full_response_pct": round(100 * full.mean(), 3),
         "response_minutes_with_shortfall": int((~full).sum()),
@@ -323,6 +331,7 @@ def main():
         "Value iteration": make_table_policy(policy),
         "No management": lambda e, f: 0.0,
         "Proportional (50% target)": make_proportional_policy(0.5),
+        "Band (30-70%)": make_band_policy(0.3, 0.7),
         "Myopic (gamma=0)": make_table_policy(myopic),
     }
     sims, rows = {}, []

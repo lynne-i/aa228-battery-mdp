@@ -19,9 +19,9 @@ Rule for the whole week: every number in the paper comes from a file in `results
 ## Lynne — Mon Nov 30: experiments
 
 ### 1. Lock the baseline (≈30 min)
-- [ ] Commit the current state: 35-month data, `--test_start` option, updated README
-- [ ] Delete `scripts/README-3.md` (merged into README) and untrack `data/raw/frequency_mdp.zip`
-- [ ] Commit `results/` from the baseline run:
+- [x] Commit the current state: 35-month data, `--test_start` option, updated README
+- [x] Delete `scripts/README-3.md` (merged into README) and untrack `data/raw/frequency_mdp.zip`
+- [x] Commit `results/` from the baseline run:
       `python scripts/frequency_mdp.py --test_start 2026-07-25`
       (VI −311.25, proportional −410.23, none/myopic −2479.01; final SoC 0.554 / 0.490 / 0.453)
 - [ ] Record the main settings in one place for the paper's experiment section:
@@ -30,21 +30,21 @@ Rule for the whole week: every number in the paper comes from a file in `results
       test Jul 25 – Oct 31 2026 (99 days)
 
 ### 2. λ sweep: the main result (Analysis and Results)
-- [ ] Add a sweep script (e.g. `scripts/sweep.py`) that reuses the functions in `frequency_mdp.py`
-- [ ] Sweep λ_s over {1, 3, 10, 30, 100, 300, 1000} with λ_d = 1 and λ_e = 0.5 fixed (log-spaced)
-- [ ] For each λ_s, solve VI and simulate on the test trace. Save the shortfall (MWh and minutes),
+- [x] Add a sweep script (e.g. `scripts/sweep.py`) that reuses the functions in `frequency_mdp.py`
+- [x] Sweep λ_s over {0.3, 1, 3, 10, 30, 100, 300, 1000} with λ_d = 1 and λ_e = 0.5 fixed (log-spaced)
+- [x] For each λ_s, solve VI and simulate on the test trace. Save the shortfall (MWh and minutes),
       throughput, charging energy, final SoC and total reward to `results/sweep_lambda.csv`
-- [ ] **Figure: trade-off curve.** x = throughput (wear), y = shortfall (reliability), one point per λ_s
+- [x] **Figure: trade-off curve.** x = throughput (wear), y = shortfall (reliability), one point per λ_s
       for VI. Overlay proportional and no management as single reference points.
       Question it answers: "how much extra degradation buys how much reliability?"
-- [ ] Note where VI **dominates** proportional (equal or lower shortfall with less throughput) and where it doesn't
+- [x] Note where VI **dominates** proportional (equal or lower shortfall with less throughput) and where it doesn't
 
 ### 3. Baseline fairness
 - [ ] Tune the proportional baseline's gain (and possibly its target) on **training** data, then report the
       tuned version. Otherwise a reviewer can say we beat a weak baseline.
 - [ ] Decide how to present myopic: it's identical to no management. Keep it as evidence that planning ahead
       matters, and say so in one sentence.
-- [ ] Optional: add a deadband rule baseline (recharge only when SoC is outside [0.3, 0.7])
+- [x] Optional: add a deadband rule baseline (recharge only when SoC is outside [0.3, 0.7])
 
 ### 4. Sensitivity analysis (Discussion: assumptions and limitations)
 One parameter at a time from the nominal settings; VI vs. proportional each time. Save to
@@ -99,7 +99,7 @@ and the regime isn't observed, so the problem is a POMDP.
 ### 9. Results outline and handoff (Tue evening) → `report/final/HANDOFF.md`
 - [ ] For each figure and table: file path, one-sentence caption, the **one claim** it supports
 - [ ] Bullet list of the key findings in order of importance, with numbers
-- [ ] Bullet list of limitations we observed (Markov assumption, frequency-only data, flat prices,
+- [ ] Bullet list of limitations we observed (Markov assumption, frequency-only data, flat prices, management discharge earns no energy credit,
       throughput as a wear proxy, discrete actions and grid)
 - [ ] Methods notes Vicky needs: exact model definition, parameter table, train/test split, how the
       baselines work, how the metrics are computed (including what "full response %" counts)
