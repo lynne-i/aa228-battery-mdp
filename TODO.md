@@ -59,11 +59,11 @@ One parameter at a time from the nominal settings; VI vs. proportional each time
       (`fig_sensitivity_physical` + `fig_sensitivity_modeling` for the main text, `fig_sens_<parameter>` for the appendix)
 
 ### 5. Robustness and stress tests (data uncertainty)
-- [ ] **Rolling evaluation:** leave one month out (or test on each of the last 6 months). Report
+- [x] **Rolling evaluation (done as walk-forward, 25 months; `scripts/walk_forward.py`, `report/final/robustness.md`):** leave one month out (or test on each of the last 6 months). Report
       mean ± std of the VI advantage over proportional. That gives error bars instead of one test window.
-- [ ] **High-event stress months:** test on Jan 2025 (99 events < 49.8 Hz), Nov 2024 (71) and Oct 2024 (66),
+- [x] **High-event stress months (`scripts/stress.py`):** test on Jan 2025 (99 events < 49.8 Hz), Nov 2024 (71) and Oct 2024 (66),
       training on all other months. These replace December 2023 from the status update, which turned out to be ordinary.
-- [ ] **Regime shift:** events dropped sharply after Feb 2025. Compare training on 2024 only vs. training on all data,
+- [x] **Regime shift (`scripts/stress.py`; also train after Feb 2025 only):** events dropped sharply after Feb 2025. Compare training on 2024 only vs. training on all data,
       tested on the same window. That's evidence for the hidden-regime idea.
 - [ ] **Markov check:** compare the empirical 2-step transitions with T² (or a lag autocorrelation plot) to see
       how far 1-minute frequency is from Markov. This is a limitation for the paper.
