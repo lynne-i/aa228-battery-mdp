@@ -83,25 +83,41 @@ Every point is one setting of one approach, evaluated on the test trace.
   deliver (about 22 MWh for any policy with near-zero shortfall); the rest is management charging and
   discharging.
 - **y-axis: shortfall (MWh, log scale).** The total droop-response energy the grid required but the battery
-  could not deliver because it was empty (under-frequency) or full (over-frequency). Policies with zero
-  shortfall are drawn on the bottom tick, labelled "0", because zero cannot be shown on a log scale; the gap
-  between that tick and 10⁻¹ is not to scale.
+  could not deliver because it was empty (under-frequency) or full (over-frequency). Policies with shortfall
+  below 0.01 MWh (including zero) are drawn on the bottom tick, labelled "<0.01", because zero cannot be shown
+  on a log scale.
 
 A policy is better when it sits lower and further left. One setting **dominates** another if it has no more
 shortfall and strictly less throughput.
 
-## 3. Sensitivity analysis (planned)
+## 3. Sensitivity analysis
 
 The trade-off sweep varies a preference: how much reliability is worth relative to wear. The sensitivity
 analysis instead varies assumptions we are uncertain about, to test whether the conclusions still hold if
-they are wrong. Each parameter is changed one at a time from its nominal value, and value iteration is
-compared with the proportional and band rules at each setting.
+they are wrong. Each parameter is changed one at a time from its nominal value; the transition model is
+re-estimated where needed, value iteration is re-solved, and all policies are simulated on the test trace.
+The rules are re-simulated only when the battery physics changes (efficiency, capacity); they do not use
+the frequency bins, γ or α. At each setting, value iteration is compared with the **cheapest** proportional
+gain and the **cheapest** band width for that setting, chosen with hindsight on the test trace, which favours
+the rules. Total cost is comparable only between policies at the same setting.
 
-| Assumption | Nominal | Values tested |
-|---|---|---|
-| Degradation cost λ_d (from battery cost and cycle life) | 1 (relative) | Low / medium / high scenarios (about £12, £30, £67 per MWh of throughput; values to be sourced) |
-| Charging / discharging efficiency η | 0.95 | 0.90, 0.95, 0.98 |
-| Battery capacity | 1 MWh | 0.5, 1, 2 MWh |
-| Frequency bins | 9 | 5 (coarser), 13 (finer) |
-| Discount factor γ | 0.9999 | 0.999, 0.9999, 0.99999 |
-| Dirichlet pseudo-count α | 1 | 0.1, 1, 10 |
+**(1) Physical and economic assumptions** (uncertain real-world quantities):
+
+| Assumption | Nominal | Values tested | Physical meaning |
+|---|---|---|---|
+| Degradation cost λ_d | 1 | 0.07, 0.1, 0.2, 0.5, 1, 2, 5, 10 | Wear per MWh moved ≈ battery cost ÷ lifetime throughput. With λ_e = 0.5 ≈ £70/MWh energy, 1 unit ≈ £140, so λ_d = 0.07–10 ≈ £10–1,400/MWh; 0.07–2 spans the plausible £10–300/MWh, and 5–10 are stress tests. Typical Li-ion estimates (≈£10–50/MWh, to be sourced) fall at λ_d ≈ 0.07–0.35. |
+| Round-trip efficiency η_c·η_d | 90% (η_c = η_d = 0.95) | 65%, 75%, 85%, 90%, 96% | Split equally between charging and discharging (each √RTE); lower efficiency drains SoC faster between events |
+| Capacity | 1 MWh | 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3, 4 MWh | Energy behind a fixed 1 MW commitment: 30 min to 4 h at full power |
+
+**(2) Modelling choices** (robustness of our approximation):
+
+| Choice | Nominal | Values tested | Meaning |
+|---|---|---|---|
+| Frequency bins | 9 | 1, 3, 5, 9, 13 | Resolution of the frequency state the policy observes. 1 bin = no frequency information; 3 bins = under / deadband / over |
+| Discount γ | 0.9999 | 0.9, 0.99, 0.999, 0.9999, 0.99999 | Effective planning horizon 1/(1 − γ): ≈10 min, ≈100 min, ≈17 h, ≈7 days, ≈70 days |
+| Dirichlet pseudo-count α | 1 | 0.1, 1, 10 | Strength of the uniform prior on T(f′ \| f); matters only for rarely observed bins |
+
+Outputs: `results/sensitivity.csv` (every setting and policy), `results/fig_sensitivity_physical.pdf`
+(VI cost ÷ best-rule cost against each physical/economic assumption), `results/fig_sensitivity_modeling.pdf`
+(the same ratio for each modelling choice) and `results/fig_sens_<parameter>.pdf` (total cost, shortfall and
+extra throughput against each parameter).

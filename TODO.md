@@ -49,12 +49,14 @@ Rule for the whole week: every number in the paper comes from a file in `results
 ### 4. Sensitivity analysis (Discussion: assumptions and limitations)
 One parameter at a time from the nominal settings; VI vs. proportional each time. Save to
 `results/sensitivity.csv`.
-- [ ] Efficiency η ∈ {0.90, 0.95, 0.98}
-- [ ] Capacity E_cap ∈ {0.5, 1, 2} MWh (with P_commit = 1 MW)
-- [ ] Bin edges: coarser (5 bins) and finer (13 bins)
-- [ ] Discount γ ∈ {0.999, 0.9999, 0.99999} (effective horizon from ~17 h to ~70 days)
-- [ ] Dirichlet α ∈ {0.1, 1, 10}
-- [ ] Present it as one compact table, or a small-multiples figure if it reads better
+- [x] Degradation cost λ_d ∈ {0.07, 0.1, 0.2, 0.5, 1, 2, 5, 10} (≈ £10–1,400/MWh; not covered by the λ_s sweep)
+- [x] Round-trip efficiency ∈ {65, 75, 85, 90, 96}%
+- [x] Capacity E_cap ∈ {0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3, 4} MWh (with P_commit = 1 MW)
+- [x] Bins ∈ {1, 3, 5, 9, 13} (1 bin is degenerate: the model sees no response at all)
+- [x] Discount γ ∈ {0.9, 0.99, 0.999, 0.9999, 0.99999} (effective horizon from ~10 min to ~70 days)
+- [x] Dirichlet α ∈ {0.1, 1, 10}
+- [x] Present it as one compact table, or a small-multiples figure if it reads better
+      (`fig_sensitivity_physical` + `fig_sensitivity_modeling` for the main text, `fig_sens_<parameter>` for the appendix)
 
 ### 5. Robustness and stress tests (data uncertainty)
 - [ ] **Rolling evaluation:** leave one month out (or test on each of the last 6 months). Report
@@ -67,7 +69,8 @@ One parameter at a time from the nominal settings; VI vs. proportional each time
       how far 1-minute frequency is from Markov. This is a limitation for the paper.
 
 ### 6. Figures for the paper (Clarity of visuals). Target: 4–5 figures, all at final size
-- [ ] Fig 1: problem or system diagram (droop response, SoC limits, management power). A simple schematic.
+- [x] Fig 1: problem schematic (`results/fig_schematic.pdf`, from `scripts/fig_schematic.py`)
+- [x] Supplemental data figures: `fig_data_*` from `scripts/fig_data_supplement.py`
 - [ ] Fig 2: data: deviation histogram and the estimated T(f′|f) heatmap (exists: `results/fig_data.png`)
 - [ ] Fig 3: VI policy heatmap over SoC × frequency bin (exists: `results/fig_policy.png`; check labels)
 - [ ] Fig 4: **zoomed 2–3 day trace** around a large event. Three stacked panels: deviation, SoC per policy,
@@ -101,6 +104,20 @@ and the regime isn't observed, so the problem is a POMDP.
 - [ ] Bullet list of the key findings in order of importance, with numbers
 - [ ] Bullet list of limitations we observed (Markov assumption, frequency-only data, flat prices, management discharge earns no energy credit,
       throughput as a wear proxy, discrete actions and grid)
+- [ ] Future work: physics-based degradation. The MDP accepts any wear cost that is a function of state and action:
+      (1) C-rate-dependent cost per MWh, e.g. λ_d·(1 + β·C²), likely pushing VI from 0.2 MW bang-bang toward gentler,
+      earlier recharging; (2) SoC-dependent calendar/cycle stress g(SoC); (3) depth-of-discharge (rainflow) ageing, which
+      is not Markov in SoC alone: approximate with an SoC-dependent marginal cycle cost (cite Xu et al. on cycle-ageing
+      cost; verify reference), or add last-reversal SoC + direction to the state (~47k states). Temperature/SoH out of scope.
+- [ ] **Future work (important): time-of-day state.** The frequency model is time-homogeneous, but the data show a strong
+      half-hourly pattern tied to settlement periods (low frequency just after :00/:30, high in the ~8 min before the next
+      one; share of time below −0.05 Hz ranges 22–39% by minute) and a weaker daily cycle (more under-frequency at
+      06:00 and 14:00–17:00 UTC) (`results/fig_data_time_of_day.pdf`). Average SoC effect is small (≤ ~0.05 MWh over
+      several hours vs. daily swings of 1–2 MWh), but it is predictable and the policy could pre-position for it.
+      Extension: add the minute within the half-hour (0–29) to the state. It advances deterministically, so the model
+      stays exactly Markov: 459 × 30 = 13,770 states, one T(f′|f) per phase (~46k training transitions each), solved
+      with the same value iteration (warm-start from the current V). Hour of day alone is not Markov (it would need
+      minute of day, ~660k states).
 - [ ] Methods notes Vicky needs: exact model definition, parameter table, train/test split, how the
       baselines work, how the metrics are computed (including what "full response %" counts)
 - [ ] Rough paragraphs or bullets for the Approach and Experiments sections (Lynne knows these best)
