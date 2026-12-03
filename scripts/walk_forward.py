@@ -77,7 +77,7 @@ def monthly_drift(df):
 
 
 def summary(t):
-    rules = t[t.policy.isin(["Proportional", "Band"])].copy()
+    rules = t[~t.policy.isin(["Value iteration", "No management"])].copy()
     rules["setting"] = rules.policy + " " + rules.param.map("{:g}".format)
     cum = {}                                   # running total cost per rule setting over earlier months
     out = []
@@ -156,11 +156,52 @@ def plot_vs_events(s, out):
     plt.close(fig)
 
 
+def plot_split(s, data_start, data_end, nominal_test, out):
+    """(a) The walk-forward splits, one row per test month, with the nominal split on top.
+    (b) Does more training data help? Cost ratio vs. training length."""
+    fig, (a, b) = plt.subplots(1, 2, figsize=(11, 5.2), width_ratios=[1.6, 1], layout="constrained")
+    months = pd.to_datetime(s.month)
+    rows = [("Nominal", data_start, pd.Timestamp(nominal_test), data_end)]
+    rows += [(m.strftime("%b %Y"), data_start, m, m + pd.offsets.MonthBegin(1)) for m in months]
+    y = np.arange(len(rows))[::-1]
+    for yi, (label, s0, t0, t1) in zip(y, rows):
+        a.barh(yi, t0 - s0, left=s0, height=0.7, color="tab:blue", alpha=0.35 if label != "Nominal" else 0.6)
+        a.barh(yi, t1 - t0, left=t0, height=0.7, color="tab:orange")
+    a.axhline(y[0] - 0.75, color="0.6", lw=0.8)
+    a.set_yticks(y, [r[0] for r in rows], fontsize=8.5)
+    a.set_ylim(-0.6, y[0] + 0.6)
+    a.set_xlim(data_start, data_end)
+    from matplotlib.patches import Patch
+    import matplotlib.dates as mdates
+    a.legend(handles=[Patch(color="tab:blue", alpha=0.35, label="train (all data before the test month)"),
+                      Patch(color="tab:orange", label="test")],
+             frameon=False, fontsize=10, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=2)
+    a.xaxis.set_major_locator(mdates.MonthLocator(bymonth=[1, 7]))
+    a.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+    a.tick_params(axis="x", labelsize=10)
+    a.set_title("(a) Walk-forward splits", loc="left", fontsize=12, pad=22)
+
+    rho = np.corrcoef(s.train_days, s.ratio_best)[0, 1]
+    b.axhline(1, color="0.4", lw=1, ls="--")
+    b.scatter(s.train_days, s.ratio_best, s=40, color="tab:blue", zorder=3, label="vs. best rule (hindsight)")
+    b.scatter(s.train_days, s.ratio_so_far, s=30, marker="s", facecolor="none", edgecolor="tab:purple", zorder=3,
+              label="vs. best rule so far (causal)")
+    b.set_xlabel("Training data (days)")
+    b.set_ylabel("VI cost / rule cost")
+    b.set_ylim(0.5, 1.1)
+    b.legend(frameon=False, fontsize=10, loc="lower right")
+    b.set_title(f"(b) Cost ratio vs. training length (r = {rho:.2f})", loc="left", fontsize=12, pad=22)
+    for ext in ("pdf", "png"):
+        fig.savefig(os.path.join(out, f"fig_walk_forward_split.{ext}"), dpi=300)
+    plt.close(fig)
+    return rho
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data/processed")
     ap.add_argument("--out", default="results")
-    ap.add_argument("--first", default="2024-10-01", help="first test month")
+    ap.add_argument("--first", default="2024-01-01", help="first test month")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--plot_only", action="store_true")
     args = ap.parse_args()
@@ -187,7 +228,10 @@ def main():
         print(f"Correlation of ratio_best with {col}: {np.corrcoef(s[col], s.ratio_best)[0, 1]:.2f}")
     plot_timeline(s, args.out)
     plot_vs_events(s, args.out)
-    print(f"Saved walk_forward.csv, walk_forward_summary.csv, fig_walk_forward(_events).pdf/png to {args.out}/")
+    tz_naive = df.index.tz_localize(None)
+    rho = plot_split(s, tz_naive[0], tz_naive[-1] + pd.Timedelta(minutes=1), "2026-07-25", args.out)
+    print(f"Correlation of ratio_best with training days: {rho:.2f}")
+    print(f"Saved walk_forward.csv, walk_forward_summary.csv, fig_walk_forward(_events, _split).pdf/png to {args.out}/")
 
 
 if __name__ == "__main__":

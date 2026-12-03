@@ -30,6 +30,9 @@ import frequency_mdp as fm #pull in the frequencey mpd
 LAM_SHORT = [0.3, 1, 3, 10, 30, 100, 300, 1000]   # lam_deg = 1 and lam_energy = 0.5 stay fixed
 GAINS = [0.1, 0.25, 0.5, 1, 2, 5]                 # proportional controller, target 50% SoC
 BAND_LO = [0.1, 0.2, 0.3, 0.4]                    # band controller, band [lo, 1 - lo]
+# FAIR_BASELINE=1 adds band rules that correct at 0.2 MW (VI's maximum management power) next to the 0.1 MW ones
+FAIR = os.environ.get("FAIR_BASELINE") == "1"
+BAND2 = "Band (0.2 MW)"
 
 
 def load_split(args):
@@ -49,6 +52,9 @@ def sweep_table(dev_te, T, rep, gamma, rate=1.0):
     for lo_frac in BAND_LO:
         sim = fm.simulate(dev_te, fm.make_band_policy(lo_frac, 1 - lo_frac, power=0.1 * rate))
         rows.append(dict(policy="Band", param=lo_frac, **fm.metrics(sim, dev_te)))
+        if FAIR:
+            sim = fm.simulate(dev_te, fm.make_band_policy(lo_frac, 1 - lo_frac, power=0.2 * rate))
+            rows.append(dict(policy=BAND2, param=lo_frac, **fm.metrics(sim, dev_te)))
     for ls in LAM_SHORT: #now value iteration!
         lam = dict(fm.REWARD, lam_short=ls)
         R, lo, w_hi = fm.build_model(rep, lam) #precomputes for each SOC combimation, action and next frequency bin, immediate reward, where SOC lands 
@@ -108,8 +114,8 @@ def report_dominance(table):
     print("\nValue iteration vs. rules (dominates = no more shortfall AND less throughput):")
     for _, v in vi.iterrows():
         beaten = []
-        for name, fmt in (("Proportional", lambda p: f"{p:g}"),
-                          ("Band", lambda p: f"{100 * p:.0f}-{100 * (1 - p):.0f}%")):
+        band_fmt = lambda p: f"{100 * p:.0f}-{100 * (1 - p):.0f}%"
+        for name, fmt in (("Proportional", lambda p: f"{p:g}"), ("Band", band_fmt)) + (((BAND2, band_fmt),) if FAIR else ()):
             rule = table[table.policy == name]
             rule = rule[(v.shortfall_MWh <= rule.shortfall_MWh) & (v.throughput_MWh < rule.throughput_MWh)]
             beaten.append(f"{name.lower()} " + (", ".join(fmt(p) for p in rule.param) or "none"))
@@ -124,7 +130,8 @@ FLOOR = 1e-2   # shortfall below this floor (including zero) is drawn at it, tic
 END_LABELS = {"Value iteration": [(1, "$\\lambda_s \\leq 1$", (6, 4), "left"), (3, "3", (-6, -12), "right"),
                                   (1000, "1000", (6, -12), "left")],
               "Proportional": [(GAINS[0], f"{GAINS[0]:g}", (6, 4), "left"), (GAINS[-1], f"{GAINS[-1]:g}", (6, 4), "left")],
-              "Band": [(0.1, "10-90", (-6, 6), "right"), (0.4, "40-60", (6, -13), "left")]}
+              "Band": [(0.1, "10-90", (-6, 6), "right"), (0.4, "40-60", (6, -13), "left")],
+              BAND2: [(0.1, "10-90", (-6, 6), "right"), (0.4, "40-60", (6, 4), "left")]}
 
 
 def draw_tradeoff(ax, table, labels="all", fontsize=11):
@@ -136,6 +143,9 @@ def draw_tradeoff(ax, table, labels="all", fontsize=11):
                                    labels={g: f"{g:g}" for g in GAINS}),
               "Band": dict(color="tab:green", marker="D", label="band (SoC range, %)",
                            labels={0.1: "10-90", 0.4: "40-60"})}
+    if FAIR:
+        styles[BAND2] = dict(color="tab:purple", marker="v", label="band at 0.2 MW (SoC range, %)",
+                             labels={0.1: "10-90", 0.4: "40-60"})
     placed = {}                                    # labelled points per label side, to skip overlapping labels
     for name, st in styles.items():
         offset = (6, -13) if name == "Band" else (6, 4)   # band sits just below proportional: label it below
@@ -224,12 +234,13 @@ def plot_tradeoff_by_method(table, out, name):
     caps = sorted(table.capacity_MWh.unique())
     colors = dict(zip(caps, plt.cm.viridis(np.linspace(0, 0.85, len(caps)))))
     methods = [("Value iteration", "o", "value iteration ($\\lambda_s$)"), ("Proportional", "s", "proportional (gain)"),
-               ("Band", "D", "band (SoC range)")]
+               ("Band", "D", "band (SoC range)")] + ([(BAND2, "v", "band at 0.2 MW (SoC range)")] if FAIR else [])
     ends = {"Value iteration": {3: "$\\lambda_s$=3", 1000: "1000"},          # label both ends of each curve
             "Proportional": {GAINS[0]: f"k={GAINS[0]:g}", GAINS[-1]: f"{GAINS[-1]:g}"},
-            "Band": {0.1: "10-90%", 0.4: "40-60%"}}
+            "Band": {0.1: "10-90%", 0.4: "40-60%"}, BAND2: {0.1: "10-90%", 0.4: "40-60%"}}
     xmax = table.loc[table.policy.isin([m for m, _, _ in methods]), "extra_throughput_MWh"].max()
-    fig, axes = plt.subplots(1, 3, figsize=(13, 4.4), sharex=True, sharey=True, layout="constrained")
+    fig, axes = plt.subplots(1, len(methods), figsize=(13 * len(methods) / 3, 4.4), sharex=True, sharey=True,
+                             layout="constrained")
     label_cap = caps[0]   # label only the smallest battery: its curve sits top-right, with the most free space
     for ax, (method, marker, title) in zip(axes, methods):
         for cap in caps:

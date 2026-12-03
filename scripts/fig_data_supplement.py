@@ -77,7 +77,7 @@ def plot_deviation_all(dev, out):
     b.set_xticks(x, bin_names(), rotation=45, ha="right", fontsize=10)
     b.set_xlabel("Model frequency bin (Hz)")
     b.set_ylabel("Total time (hours)")
-    b.set_title("(b) The 9 MDP bins", loc="left", fontsize=12)
+    b.set_title("(b) 9 MDP bins", loc="left", fontsize=12)
     save(fig, out, "fig_data_deviation_all")
 
 
@@ -103,7 +103,7 @@ def plot_deviation_split(dev_tr, dev_te, out):
     b.set_xticks(x, bin_names(), rotation=45, ha="right", fontsize=10)
     b.set_xlabel("Model frequency bin (Hz)")
     b.set_ylabel("Share of time (%)")
-    b.set_title("(b) The 9 MDP bins", loc="left", fontsize=12)
+    b.set_title("(b) 9 MDP bins", loc="left", fontsize=12)
     save(fig, out, "fig_data_deviation_split")
 
 

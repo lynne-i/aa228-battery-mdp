@@ -91,7 +91,7 @@ def summary(t):
     out = []
     for name, g in t.groupby("scenario", sort=False):
         vi = g[g.policy == "Value iteration"].iloc[0]
-        rules = g[g.policy.isin(["Proportional", "Band"])]
+        rules = g[~g.policy.isin(["Value iteration", "No management"])]
         best = rules.loc[rules.total_cost.idxmin()]
         p05 = g[(g.policy == "Proportional") & (g.param == 0.5)].iloc[0]
         out.append(dict(scenario=name, group=vi.group, test_days=vi.test_days, test_events=vi.test_events,

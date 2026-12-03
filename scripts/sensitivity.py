@@ -36,6 +36,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 import frequency_mdp as fm
+from sweep import FAIR, BAND2
 
 GAINS = [0.1, 0.25, 0.5, 1, 2, 5]   # proportional controller, target 50% SoC
 BAND_LO = [0.1, 0.2, 0.3, 0.4]      # band controller, band [lo, 1 - lo]
@@ -85,6 +86,8 @@ def simulate_rules(dev_te):
     sims = [("No management", np.nan, fm.simulate(dev_te, lambda e, f: 0.0))]
     sims += [("Proportional", g, fm.simulate(dev_te, fm.make_proportional_policy(0.5, gain=g))) for g in GAINS]
     sims += [("Band", b, fm.simulate(dev_te, fm.make_band_policy(b, 1 - b))) for b in BAND_LO]
+    if FAIR:
+        sims += [(BAND2, b, fm.simulate(dev_te, fm.make_band_policy(b, 1 - b, power=0.2))) for b in BAND_LO]
     return sims
 
 
@@ -138,7 +141,7 @@ def best_rows(table):
     """Per (parameter, value): the VI row and the cheapest proportional and band settings."""
     out = []
     for (p, v), g in table.groupby(["parameter", "value"], sort=False):
-        for name in ("Value iteration", "Proportional", "Band"):
+        for name in ("Value iteration", "Proportional", "Band") + ((BAND2,) if FAIR else ()):
             sub = g[g.policy == name]
             out.append(sub.loc[sub.total_cost.idxmin()])
     return pd.DataFrame(out)
@@ -159,6 +162,8 @@ def report(table):
 STYLE = {"Value iteration": dict(color="tab:blue", marker="o", label="value iteration"),
          "Proportional": dict(color="tab:orange", marker="s", label="best proportional"),
          "Band": dict(color="tab:green", marker="D", label="best band")}
+if FAIR:
+    STYLE[BAND2] = dict(color="tab:purple", marker="v", label="best band at 0.2 MW")
 
 
 def plot_param(best, p, out):
@@ -198,6 +203,7 @@ def cost_ratio(best, p):
 def plot_physical(best, out):
     """One panel per physical/economic assumption: cost ratio vs. its value, shaded where VI is worse."""
     params = [p for p in PHYSICAL if p in set(best.parameter)]
+    top = max(1.1, 0.03 + max(cost_ratio(best, p).ratio.max() for p in params))   # keep every point visible
     fig, axes = plt.subplots(1, len(params), figsize=(4 * len(params), 3.8), sharey=True, layout="constrained")
     for ax, p in zip(np.atleast_1d(axes), params):
         nom, _, xlabel = PARAMS[p]
@@ -212,8 +218,8 @@ def plot_physical(best, out):
             ax.set_xticks(r.value, ["" if v == 0.1 else f"{v:g}" for v in r.value])   # 0.07 and 0.1 overlap
             ax.minorticks_off()
         ax.set_xlabel(xlabel)
-        ax.set_ylim(0.6, 1.1)
-    axes[0].text(0.03, 0.97, "VI worse than best rule", transform=axes[0].transAxes, va="top", fontsize=10,
+        ax.set_ylim(0.6, top)
+    axes[1].text(0.03, 0.97, "VI worse than best rule", transform=axes[1].transAxes, va="top", fontsize=10,
                  color="0.35")
     axes[0].set_ylabel("VI cost / best rule cost")
     axes[0].legend(frameon=False, loc="lower right", fontsize=10)
